@@ -10,10 +10,19 @@ Not collected: the action plan, activity status and expenditure reports ask for 
 Runners reach the site through the pool's Mumbai proxies (proxy="IN"), as the other Indian government sites.
 """
 import json
+from datetime import date
 from pathlib import Path
 
 FAMILY = json.loads((Path(__file__).parent / "scrape.json").read_text())["family"]
 YEARS = ["2023-2024", "2024-2025", "2025-2026", "2026-2027"]
+
+
+def monthly(today=None):
+    """The running plan year (April to March) once more each month: the counts tree again, and the pages of the panchayats whose count changed."""
+    d = today or date.today()
+    y, run = d.year - (d.month < 4), f"{d:%Ym%m}"
+    return {"key": f"year-{y}-{y + 1}-{run}", "payload": {"year": f"{y}-{y + 1}", "run": run}}
+
 
 PROJECTS = [
     {
@@ -24,7 +33,7 @@ PROJECTS = [
         "env": {},
         "probe": f"{FAMILY}:egramswaraj.gov.in",
         "unit_label": "list or GP page", "record_label": "GP year",
-        "items": [{"key": f"year-{y}", "payload": {"year": y}} for y in YEARS],
+        "items": [{"key": f"year-{y}", "payload": {"year": y}} for y in YEARS] + [monthly()],
         "workers": 2,
         "delay_ms": 1500,
     },

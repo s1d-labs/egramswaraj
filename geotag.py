@@ -9,6 +9,8 @@ Queue items (each list item queues the next level):
   bp-<plan year>-<state>-<zp>              block panchayats of a district
   gl-<plan year>-<state>-<bp>              gram panchayats of a block (only GPs with geo-tagged works)
   gp-<start year>-<gp code>                one GP page: one record, id "gp-<start year>-<gp code>"
+The monthly run (payload "run", from family.monthly) adds -<run> to the list keys and -n<count> to the GP keys: the lists are read
+again, and a GP page only when its count of geo-tagged works is new. The record id stays the same, so the record is updated.
 Files: tree/<plan year>/<level>-<code>.json (the counts as served), raw/<start year>/<gp code>.html.gz (the GP page).
 Local test: python geotag.py --local [gp code] [start year]
 """
@@ -125,6 +127,7 @@ def run_item(hub, S, item, seed):
         path, level = f"/geoTaggingGpReport.do?stateId={p['state']}&code={p['bp']}&year={y}", f"gp-{p['bp']}"
     body = S.get(path).content
     rows = json.loads(body)
+    tail = f"-{p['run']}" if p.get("run") else ""
     hub.upload_many([(f"tree/{y}/{level}.json", body, "application/json")])
     fresh = []
     for r in rows:
@@ -132,14 +135,14 @@ def run_item(hub, S, item, seed):
             continue
         c, n = r["code"], r.get("name")
         if kind == "year":
-            fresh.append({"key": f"zp-{y}-{c}", "payload": {"year": y, "state": c, "state_name": n}})
+            fresh.append({"key": f"zp-{y}-{c}{tail}", "payload": {**p, "state": c, "state_name": n}})
         elif kind == "zp":
-            fresh.append({"key": f"bp-{y}-{p['state']}-{c}", "payload": {**p, "zp": c, "zp_name": n}})
+            fresh.append({"key": f"bp-{y}-{p['state']}-{c}{tail}", "payload": {**p, "zp": c, "zp_name": n}})
         elif kind == "bp":
-            fresh.append({"key": f"gl-{y}-{p['state']}-{c}", "payload": {**p, "bp": c, "bp_name": n}})
+            fresh.append({"key": f"gl-{y}-{p['state']}-{c}{tail}", "payload": {**p, "bp": c, "bp_name": n}})
         else:
             sy = y.split("-")[0]
-            fresh.append({"key": f"gp-{sy}-{c}", "payload": {**{q: v for q, v in p.items() if q != "year"}, "plan_year": y,
+            fresh.append({"key": f"gp-{sy}-{c}" + (f"-n{r['count']}" if tail else ""), "payload": {**{q: v for q, v in p.items() if q not in ("year", "run")}, "plan_year": y,
                                                               "start_year": sy, "gp": c, "gp_name": n, "count": r["count"]}})
     if fresh:
         seed(fresh)

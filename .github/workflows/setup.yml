@@ -4,6 +4,8 @@ name: setup
 # family.py. The hub trusts this repo (s1d-labs/<family>) through the GitHub OIDC token; no secrets are needed.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "20 3 4 * *"   # the 4th of each month, 08:50 IST: the running plan year again
 
 permissions:
   id-token: write
@@ -11,6 +13,7 @@ permissions:
 
 jobs:
   setup:
+    if: github.repository_owner == 's1d-labs'     # the hub trusts only this repository; a fork skips the job
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
